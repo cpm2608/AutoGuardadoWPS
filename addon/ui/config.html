@@ -64,15 +64,15 @@
       <input id="numMinutos" type="number" min="1" max="120" step="1" />
     </div>
 
-    <div class="row">
+    <div class="row excel-only">
       <label for="chkAutoReparar">Reparar .xlsx/.xlsm para Excel 365 al guardar</label>
       <input id="chkAutoReparar" type="checkbox" />
     </div>
 
     <div class="meta">Último guardado: <strong id="lblUltimo">—</strong></div>
-    <div class="meta">Última reparación XLSX: <strong id="lblUltimaRep">—</strong></div>
-    <div class="meta">Servicio local de reparación: <span id="lblServicio">comprobando...</span></div>
-    <div class="note">
+    <div class="meta excel-only">Última reparación XLSX: <strong id="lblUltimaRep">—</strong></div>
+    <div class="meta excel-only">Servicio local de reparación: <span id="lblServicio">comprobando...</span></div>
+    <div class="note" id="lblNota">
       Solo guarda archivos locales con cambios pendientes y sin solo lectura. La reparación corrige tablas, validaciones, tablas dinámicas y preserva partes de Power Query para evitar el aviso de archivo dañado en Microsoft Excel.
     </div>
 
@@ -128,29 +128,43 @@
       lbl.textContent = getItem(KEY_ULTIMO, "—");
       lblRep.textContent = getItem(KEY_ULTIMA_REP, "—");
 
-      try {
-        var xhr = new XMLHttpRequest();
-        xhr.open("GET", "http://127.0.0.1:18765/health", true);
-        xhr.timeout = 2000;
-        xhr.onreadystatechange = function () {
-          if (xhr.readyState === 4) {
-            if (xhr.status === 200) {
-              lblSvc.textContent = "activo (127.0.0.1:18765)";
-              lblSvc.className = "ok";
-            } else {
-              lblSvc.textContent = "no detectado";
-              lblSvc.className = "warn";
+      var isExcel = /[?&]et=1(?:&|$)/.test(window.location.search || "");
+      if (!isExcel && window.opener && window.opener.AutoGuardadoAPI && typeof window.opener.AutoGuardadoAPI.isSpreadsheets === "function") {
+        try { isExcel = Boolean(window.opener.AutoGuardadoAPI.isSpreadsheets()); } catch (_) {}
+      }
+      if (!isExcel) {
+        var excelNodes = document.querySelectorAll(".excel-only");
+        for (var i = 0; i < excelNodes.length; i++) {
+          excelNodes[i].style.display = "none";
+        }
+        document.querySelector("h1").textContent = "Autoguardado local";
+        document.getElementById("lblNota").textContent =
+          "Solo guarda archivos locales ya guardados una vez, con cambios pendientes y que no estén en modo de solo lectura. Omite documentos sin ruta o en la nube.";
+      } else {
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open("GET", "http://127.0.0.1:18765/health", true);
+          xhr.timeout = 2000;
+          xhr.onreadystatechange = function () {
+            if (xhr.readyState === 4) {
+              if (xhr.status === 200) {
+                lblSvc.textContent = "activo (127.0.0.1:18765)";
+                lblSvc.className = "ok";
+              } else {
+                lblSvc.textContent = "no detectado";
+                lblSvc.className = "warn";
+              }
             }
-          }
-        };
-        xhr.onerror = function () {
+          };
+          xhr.onerror = function () {
+            lblSvc.textContent = "no detectado";
+            lblSvc.className = "warn";
+          };
+          xhr.send();
+        } catch (_) {
           lblSvc.textContent = "no detectado";
           lblSvc.className = "warn";
-        };
-        xhr.send();
-      } catch (_) {
-        lblSvc.textContent = "no detectado";
-        lblSvc.className = "warn";
+        }
       }
 
       document.getElementById("btnCancelar").addEventListener("click", function () {

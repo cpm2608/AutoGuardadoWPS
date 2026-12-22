@@ -92,6 +92,18 @@
     return app.Documents || app.Workbooks || app.Presentations || null;
   }
 
+  function isSpreadsheetsApp() {
+    var app = window.Application;
+    if (!app) return false;
+    try {
+      var name = String(app.Name || "");
+      if (/Spreadsheets|Excel|Sheets|^ET$/i.test(name)) return true;
+      if (/Writer|Word|Docs|Presentation|PowerPoint|Slides/i.test(name)) return false;
+      if (app.Workbooks && !app.Documents && !app.Presentations) return true;
+    } catch (_) {}
+    return false;
+  }
+
   function isXlsxLocal(fullName) {
     return (
       typeof fullName === "string" &&
@@ -145,6 +157,7 @@
   }
 
   function snapshotPowerQueryAbiertos() {
+    if (!isSpreadsheetsApp()) return;
     var coleccion = getOpenCollection(window.Application);
     if (!coleccion) return;
     try {
@@ -189,7 +202,7 @@
 
     var guardados = 0;
     var total = 0;
-    var autoRep = isAutoReparar();
+    var autoRep = isSpreadsheetsApp() && isAutoReparar();
     try {
       total = Number(coleccion.Count) || 0;
     } catch (_) {
@@ -248,6 +261,7 @@
   }
 
   window.AutoGuardadoAPI = {
+    isSpreadsheets: isSpreadsheetsApp,
     isActivo: isActivo,
     setActivo: setActivo,
     isAutoReparar: isAutoReparar,
@@ -275,6 +289,10 @@
     return true;
   };
 
+  window.OnGetVisibleExcelOnly = function () {
+    return isSpreadsheetsApp();
+  };
+
   window.OnGetPressedAuto = function () {
     return isActivo();
   };
@@ -299,7 +317,7 @@
   window.OnSaveNow = function () {
     var count = guardarAbiertos();
     var msg = count > 0
-      ? "Se guardaron " + count + " documento(s) local(es)." + (isAutoReparar() ? " Reparación Excel 365 ejecutada en segundo plano para archivos .xlsx/.xlsm." : "")
+      ? "Se guardaron " + count + " documento(s) local(es)." + (isSpreadsheetsApp() && isAutoReparar() ? " Reparación Excel 365 ejecutada en segundo plano para archivos .xlsx/.xlsm." : "")
       : "No hay documentos locales con cambios pendientes (los documentos nuevos sin ruta o en la nube se omiten).";
     notify(msg);
   };
@@ -346,10 +364,11 @@
   };
 
   window.OnOpenConfig = function () {
-    var url = getAddonBaseUrl() + "ui/config.html";
+    var url = getAddonBaseUrl() + "ui/config.html?et=" + (isSpreadsheetsApp() ? "1" : "0");
     try {
       if (window.Application && typeof window.Application.ShowDialog === "function") {
-        window.Application.ShowDialog(url, "Configuración de Autoguardado", 440, 360, true);
+        var h = isSpreadsheetsApp() ? 360 : 270;
+        window.Application.ShowDialog(url, "Configuración de Autoguardado", 440, h, true);
         reiniciarTimer();
         invalidarRibbon();
         return;

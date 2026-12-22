@@ -30,11 +30,12 @@
             screentip="Configurar autoguardado"
             supertip="Cambia los minutos entre guardados, la reparación automática para Excel y consulta el estado." />
         </group>
-        <group id="grpCompatExcel" label="Compatibilidad Excel">
+        <group id="grpCompatExcel" label="Compatibilidad Excel" getVisible="OnGetVisibleExcelOnly">
           <toggleButton
             id="tglAutoReparar"
             label="Auto-reparar XLSX"
             size="large"
+            getVisible="OnGetVisibleExcelOnly"
             getPressed="OnGetPressedRepair"
             getImage="OnGetImage"
             onAction="OnToggleAutoRepair"
@@ -44,6 +45,7 @@
             id="btnRepararExcel"
             label="Reparar para Excel"
             size="large"
+            getVisible="OnGetVisibleExcelOnly"
             getImage="OnGetImage"
             onAction="OnRepairNow"
             screentip="Reparar archivo para Excel 365"
