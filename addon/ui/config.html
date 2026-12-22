@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Configuración de Autoguardado</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --fg: #1e293b;
+      --muted: #64748b;
+      --border: #d8dee6;
+      --accent: #2f7bf6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1f22;
+        --card: #27292e;
+        --fg: #e6edf3;
+        --muted: #9aa4b2;
+        --border: #3a3f47;
+        --accent: #4c8dff;
+      }
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font-size: 13px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    h1 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+    .row { display: flex; align-items: center; justify-content: space-between; margin: 12px 0; gap: 12px; }
+    label { font-weight: 500; }
+    input[type="number"] {
+      width: 84px; padding: 6px 8px; border: 1px solid var(--border);
+      border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 13px;
+    }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+    .meta { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .note { margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    button {
+      border: 1px solid var(--border); border-radius: 6px; padding: 7px 14px;
+      font-size: 13px; cursor: pointer; background: var(--card); color: var(--fg);
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Autoguardado local</h1>
+
+    <div class="row">
+      <label for="chkActivo">Activar autoguardado</label>
+      <input id="chkActivo" type="checkbox" />
+    </div>
+
+    <div class="row">
+      <label for="numMinutos">Guardar cada (minutos)</label>
+      <input id="numMinutos" type="number" min="1" max="120" step="1" />
+    </div>
+
+    <div class="meta">Último guardado: <strong id="lblUltimo">—</strong></div>
+    <div class="note">
+      Solo guarda archivos locales ya guardados una vez, con cambios pendientes y que no estén en modo de solo lectura. Omite documentos sin ruta o en la nube (http/https).
+    </div>
+
+    <div class="actions">
+      <button type="button" id="btnCancelar">Cancelar</button>
+      <button type="button" class="primary" id="btnGuardar">Guardar ajustes</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      var KEY_ACTIVO = "autoguardado_activo";
+      var KEY_MINUTOS = "autoguardado_minutos";
+      var KEY_ULTIMO = "autoguardado_ultimo";
+
+      function getItem(k, def) {
+        try {
+          if (window.Application && window.Application.PluginStorage) {
+            var v = window.Application.PluginStorage.getItem(k);
+            if (v !== undefined && v !== null && v !== "") return String(v);
+          }
+        } catch (_) {}
+        try {
+          var lv = window.localStorage.getItem(k);
+          if (lv !== null && lv !== "") return lv;
+        } catch (_) {}
+        return def;
+      }
+
+      function setItem(k, v) {
+        var s = String(v);
+        try {
+          if (window.Application && window.Application.PluginStorage) {
+            window.Application.PluginStorage.setItem(k, s);
+          }
+        } catch (_) {}
+        try { window.localStorage.setItem(k, s); } catch (_) {}
+      }
+
+      var chk = document.getElementById("chkActivo");
+      var num = document.getElementById("numMinutos");
+      var lbl = document.getElementById("lblUltimo");
+
+      chk.checked = getItem(KEY_ACTIVO, "1") === "1";
+      num.value = getItem(KEY_MINUTOS, "5");
+      lbl.textContent = getItem(KEY_ULTIMO, "—");
+
+      document.getElementById("btnCancelar").addEventListener("click", function () {
+        window.close();
+      });
+
+      document.getElementById("btnGuardar").addEventListener("click", function () {
+        var m = parseInt(num.value, 10);
+        if (isNaN(m) || m < 1) m = 1;
+        if (m > 120) m = 120;
+        setItem(KEY_ACTIVO, chk.checked ? "1" : "0");
+        setItem(KEY_MINUTOS, m);
+        try {
+          if (window.opener && window.opener.AutoGuardadoAPI) {
+            window.opener.AutoGuardadoAPI.reiniciar();
+          }
+        } catch (_) {}
+        window.close();
+      });
+    })();
+  </script>
+</body>
+</html>

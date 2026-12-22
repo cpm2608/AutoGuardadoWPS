@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
+  <ribbon startFromScratch="false">
+    <tabs>
+      <tab id="tabAutoguardado" label="Autoguardado">
+        <group id="grpAutoguardado" label="Autoguardado local">
+          <toggleButton
+            id="tglAutoguardado"
+            label="Autoguardado"
+            size="large"
+            getPressed="OnGetPressedAuto"
+            getImage="OnGetImage"
+            onAction="OnToggleAuto"
+            screentip="Autoguardado local"
+            supertip="Activa o desactiva el autoguardado periódico de documentos locales." />
+          <button
+            id="btnGuardarAhora"
+            label="Guardar ahora"
+            size="large"
+            getImage="OnGetImage"
+            onAction="OnSaveNow"
+            screentip="Guardar ahora"
+            supertip="Guarda inmediatamente todos los documentos locales abiertos con cambios pendientes." />
+          <button
+            id="btnConfigurar"
+            label="Configurar"
+            size="large"
+            getImage="OnGetImage"
+            onAction="OnOpenConfig"
+            screentip="Configurar autoguardado"
+            supertip="Cambia los minutos entre guardados y consulta el estado del autoguardado." />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

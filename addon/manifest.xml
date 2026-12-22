@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <name>AutoGuardadoWPS</name>
+  <description>Autoguardado local periódico para WPS Writer, Spreadsheets y Presentation en Linux.</description>
+  <version>1.0.0</version>
+  <apps>wps,et,wpp</apps>
+  <ribbon>ribbon.xml</ribbon>
+  <main>index.html</main>
+</manifest>
