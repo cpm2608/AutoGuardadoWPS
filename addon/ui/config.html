@@ -12,6 +12,8 @@
       --muted: #64748b;
       --border: #d8dee6;
       --accent: #2f7bf6;
+      --ok: #16a34a;
+      --warn: #d97706;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -21,20 +23,24 @@
         --muted: #9aa4b2;
         --border: #3a3f47;
         --accent: #4c8dff;
+        --ok: #4ade80;
+        --warn: #fbbf24;
       }
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
     body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font-size: 13px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
     h1 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
-    .row { display: flex; align-items: center; justify-content: space-between; margin: 12px 0; gap: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; margin: 11px 0; gap: 12px; }
     label { font-weight: 500; }
     input[type="number"] {
       width: 84px; padding: 6px 8px; border: 1px solid var(--border);
       border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 13px;
     }
     input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
-    .meta { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .meta { margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .ok { color: var(--ok); font-weight: 600; }
+    .warn { color: var(--warn); font-weight: 600; }
     .note { margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     button {
@@ -46,7 +52,7 @@
 </head>
 <body>
   <div class="card">
-    <h1>Autoguardado local</h1>
+    <h1>Autoguardado local y Excel 365</h1>
 
     <div class="row">
       <label for="chkActivo">Activar autoguardado</label>
@@ -58,9 +64,16 @@
       <input id="numMinutos" type="number" min="1" max="120" step="1" />
     </div>
 
+    <div class="row">
+      <label for="chkAutoReparar">Reparar .xlsx/.xlsm para Excel 365 al guardar</label>
+      <input id="chkAutoReparar" type="checkbox" />
+    </div>
+
     <div class="meta">Último guardado: <strong id="lblUltimo">—</strong></div>
+    <div class="meta">Última reparación XLSX: <strong id="lblUltimaRep">—</strong></div>
+    <div class="meta">Servicio local de reparación: <span id="lblServicio">comprobando...</span></div>
     <div class="note">
-      Solo guarda archivos locales ya guardados una vez, con cambios pendientes y que no estén en modo de solo lectura. Omite documentos sin ruta o en la nube (http/https).
+      Solo guarda archivos locales con cambios pendientes y sin solo lectura. La reparación corrige tablas, validaciones, tablas dinámicas y preserva partes de Power Query para evitar el aviso de archivo dañado en Microsoft Excel.
     </div>
 
     <div class="actions">
@@ -74,7 +87,9 @@
       "use strict";
       var KEY_ACTIVO = "autoguardado_activo";
       var KEY_MINUTOS = "autoguardado_minutos";
+      var KEY_AUTO_REPARAR = "autoguardado_auto_reparar";
       var KEY_ULTIMO = "autoguardado_ultimo";
+      var KEY_ULTIMA_REP = "autoguardado_ultima_rep";
 
       function getItem(k, def) {
         try {
@@ -102,11 +117,41 @@
 
       var chk = document.getElementById("chkActivo");
       var num = document.getElementById("numMinutos");
+      var chkRep = document.getElementById("chkAutoReparar");
       var lbl = document.getElementById("lblUltimo");
+      var lblRep = document.getElementById("lblUltimaRep");
+      var lblSvc = document.getElementById("lblServicio");
 
       chk.checked = getItem(KEY_ACTIVO, "1") === "1";
       num.value = getItem(KEY_MINUTOS, "5");
+      chkRep.checked = getItem(KEY_AUTO_REPARAR, "1") === "1";
       lbl.textContent = getItem(KEY_ULTIMO, "—");
+      lblRep.textContent = getItem(KEY_ULTIMA_REP, "—");
+
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "http://127.0.0.1:18765/health", true);
+        xhr.timeout = 2000;
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status === 200) {
+              lblSvc.textContent = "activo (127.0.0.1:18765)";
+              lblSvc.className = "ok";
+            } else {
+              lblSvc.textContent = "no detectado";
+              lblSvc.className = "warn";
+            }
+          }
+        };
+        xhr.onerror = function () {
+          lblSvc.textContent = "no detectado";
+          lblSvc.className = "warn";
+        };
+        xhr.send();
+      } catch (_) {
+        lblSvc.textContent = "no detectado";
+        lblSvc.className = "warn";
+      }
 
       document.getElementById("btnCancelar").addEventListener("click", function () {
         window.close();
@@ -118,6 +163,7 @@
         if (m > 120) m = 120;
         setItem(KEY_ACTIVO, chk.checked ? "1" : "0");
         setItem(KEY_MINUTOS, m);
+        setItem(KEY_AUTO_REPARAR, chkRep.checked ? "1" : "0");
         try {
           if (window.opener && window.opener.AutoGuardadoAPI) {
             window.opener.AutoGuardadoAPI.reiniciar();

@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Instalador / desinstalador de AutoGuardadoWPS para WPS Office en Linux (sin sudo).
-# Registra el complemento para Writer (wps), Spreadsheets (et) y Presentation (wpp)
-# en ~/.local/share/Kingsoft/wps/jsaddons/publish.xml sin borrar otros complementos.
+# Instalador / desinstalador de AutoGuardadoWPS 1.1.0 para WPS Office en Linux (sin sudo).
+# Instala el JS Add-in (wps, et, wpp) y el servicio local de reparación XLSX para Excel 365.
 
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VERSION="1.1.0"
 JSADDONS_DIR="${HOME}/.local/share/Kingsoft/wps/jsaddons"
-ADDON_DST="${JSADDONS_DIR}/AutoGuardadoWPS_1.0.0"
+ADDON_DST="${JSADDONS_DIR}/AutoGuardadoWPS_${VERSION}"
 PUBLISH_XML="${JSADDONS_DIR}/publish.xml"
+SYSTEMD_DIR="${HOME}/.config/systemd/user"
+SERVICE_NAME="autoguardado-wps-repair.service"
+SERVICE_FILE="${SYSTEMD_DIR}/${SERVICE_NAME}"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
-  rm -rf "${ADDON_DST}" "${JSADDONS_DIR}/AutoGuardadoWPS"
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user disable --now "${SERVICE_NAME}" 2>/dev/null || true
+  fi
+  rm -f "${SERVICE_FILE}"
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload 2>/dev/null || true
+  fi
+  rm -rf "${JSADDONS_DIR}/AutoGuardadoWPS" "${JSADDONS_DIR}/AutoGuardadoWPS_"*
   if [[ -f "${PUBLISH_XML}" ]]; then
     python3 - "${PUBLISH_XML}" <<'PY'
 import sys, xml.etree.ElementTree as ET
@@ -29,22 +39,27 @@ except Exception as e:
     print(f"Aviso: no se pudo actualizar {p}: {e}")
 PY
   fi
-  echo "AutoGuardadoWPS desinstalado. Reinicia WPS Office para aplicar los cambios."
+  echo "AutoGuardadoWPS y el servicio de reparación XLSX fueron desinstalados."
+  echo "Reinicia WPS Office para aplicar los cambios."
   exit 0
 fi
 
-echo "==> Copiando archivos del complemento en ${ADDON_DST}..."
+echo "==> 1/4 Copiando archivos del complemento en ${ADDON_DST}..."
 mkdir -p "${JSADDONS_DIR}"
-rm -rf "${ADDON_DST}" "${JSADDONS_DIR}/AutoGuardadoWPS"
+rm -rf "${JSADDONS_DIR}/AutoGuardadoWPS" "${JSADDONS_DIR}/AutoGuardadoWPS_"*
 cp -r "${BASE_DIR}/addon" "${ADDON_DST}"
+mkdir -p "${ADDON_DST}/service"
+cp -f "${BASE_DIR}/service/xlsx_repair_service.py" "${ADDON_DST}/service/xlsx_repair_service.py"
+chmod +x "${ADDON_DST}/service/xlsx_repair_service.py"
 
-echo "==> Registrando wps, et y wpp en ${PUBLISH_XML}..."
-python3 - "${PUBLISH_XML}" "${ADDON_DST}" <<'PY'
+echo "==> 2/4 Registrando wps, et y wpp en ${PUBLISH_XML}..."
+python3 - "${PUBLISH_XML}" "${ADDON_DST}" "${VERSION}" <<'PY'
 import sys, xml.etree.ElementTree as ET
 from pathlib import Path
 
 pub = Path(sys.argv[1])
 addon_dir = Path(sys.argv[2])
+ver = sys.argv[3]
 url = addon_dir.as_uri() + "/"
 
 if pub.exists():
@@ -58,7 +73,6 @@ else:
     root = ET.Element("jsplugins")
     tree = ET.ElementTree(root)
 
-# Eliminar registros previos de AutoGuardadoWPS para evitar duplicados
 for elem in list(root):
     if elem.attrib.get("name") == "AutoGuardadoWPS":
         root.remove(elem)
@@ -68,7 +82,7 @@ for app in ("wps", "et", "wpp"):
         "name": "AutoGuardadoWPS",
         "type": app,
         "url": url,
-        "version": "1.0.0",
+        "version": ver,
         "enable": "enable_dev",
     })
 
@@ -76,7 +90,33 @@ ET.indent(tree, space="  ")
 tree.write(pub, encoding="UTF-8", xml_declaration=True)
 PY
 
+echo "==> 3/4 Configurando servicio local de reparación XLSX (127.0.0.1:18765)..."
+mkdir -p "${SYSTEMD_DIR}"
+cat > "${SERVICE_FILE}" <<EOF
+[Unit]
+Description=Servicio local AutoGuardadoWPS para reparar XLSX/XLSM (Excel 365)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 ${ADDON_DST}/service/xlsx_repair_service.py --serve
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+EOF
+
+echo "==> 4/4 Activando servicio de usuario..."
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user daemon-reload
+  systemctl --user enable --now "${SERVICE_NAME}"
+  systemctl --user is-active --quiet "${SERVICE_NAME}" && echo "  [OK] Servicio activo en http://127.0.0.1:18765" || echo "  [AVISO] No se pudo verificar el servicio; revisa: systemctl --user status ${SERVICE_NAME}"
+else
+  echo "  [AVISO] systemctl no disponible; puedes iniciar el servicio manualmente con:"
+  echo "    python3 ${ADDON_DST}/service/xlsx_repair_service.py --serve &"
+fi
+
 echo ""
-echo "AutoGuardadoWPS instalado correctamente."
-echo "Cierra y vuelve a abrir WPS Office (Writer, Spreadsheets o Presentation)."
+echo "AutoGuardadoWPS ${VERSION} instalado correctamente."
+echo "Cierra procesos antiguos de WPS (pkill -f /opt/kingsoft/wps-office/office6/) y vuelve a abrirlo."
 echo "Para desinstalar: bash \"$0\" --uninstall"

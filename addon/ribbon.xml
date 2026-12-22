@@ -28,7 +28,26 @@
             getImage="OnGetImage"
             onAction="OnOpenConfig"
             screentip="Configurar autoguardado"
-            supertip="Cambia los minutos entre guardados y consulta el estado del autoguardado." />
+            supertip="Cambia los minutos entre guardados, la reparación automática para Excel y consulta el estado." />
+        </group>
+        <group id="grpCompatExcel" label="Compatibilidad Excel">
+          <toggleButton
+            id="tglAutoReparar"
+            label="Auto-reparar XLSX"
+            size="large"
+            getPressed="OnGetPressedRepair"
+            getImage="OnGetImage"
+            onAction="OnToggleAutoRepair"
+            screentip="Reparar automáticamente para Excel 365"
+            supertip="Tras cada autoguardado, corrige discrepancias OpenXML (.xlsx/.xlsm) y preserva partes de Power Query." />
+          <button
+            id="btnRepararExcel"
+            label="Reparar para Excel"
+            size="large"
+            getImage="OnGetImage"
+            onAction="OnRepairNow"
+            screentip="Reparar archivo para Excel 365"
+            supertip="Repara el libro .xlsx/.xlsm activo para evitar el aviso de archivo dañado en Microsoft Excel." />
         </group>
       </tab>
     </tabs>

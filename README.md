@@ -1,18 +1,25 @@
 # AutoGuardadoWPS (Linux)
 
-Complemento **JS Add-in** offline para **WPS Office 12.x en Linux** que agrega una pestaña **Autoguardado** en **Writer** (`wps`), **Spreadsheets** (`et`) y **Presentation** (`wpp`) para guardar periódicamente los documentos locales modificados.
+Complemento **JS Add-in** offline para **WPS Office 12.x en Linux** que agrega una pestaña **Autoguardado** en **Writer** (`wps`), **Spreadsheets** (`et`) y **Presentation** (`wpp`) para:
 
-Está basado en la misma lógica de autoguardado local de un complemento VSTO de Microsoft Office (guardar cada `N` minutos solo archivos locales ya guardados una vez, con cambios pendientes y que no sean de solo lectura).
+1. **Guardar periódicamente** los documentos locales modificados.
+2. **Reparar automáticamente archivos `.xlsx` y `.xlsm`** para evitar el aviso de *archivo dañado* al abrirlos en **Microsoft Excel 365** (integrando la lógica de reparación OpenXML de `ExcelTotal`).
 
 ## Características
 
-- Pestaña **Autoguardado** en la cinta de opciones con:
-  - **Autoguardado** (botón de activación/desactivación rápida).
-  - **Guardar ahora** (guarda de inmediato todos los documentos locales con cambios pendientes).
-  - **Configurar** (activa/desactiva el temporizador, ajusta el intervalo entre `1` y `120` minutos y muestra la hora del último guardado).
-- Funciona **100 % offline** en Linux (sin servidores externos ni `sudo`).
+- **Grupo `Autoguardado local`:**
+  - **Autoguardado** (botón activar/desactivar).
+  - **Guardar ahora** (guarda inmediatamente los documentos locales con cambios pendientes).
+  - **Configurar** (intervalo `1–120` min, activar/desactivar reparación automática XLSX, estado del servicio local y horas del último guardado/reparación).
+- **Grupo `Compatibilidad Excel`:**
+  - **Auto-reparar XLSX** (activado por defecto; ejecuta la reparación tras cada guardado automático o manual).
+  - **Reparar para Excel** (repara al instante el libro `.xlsx`/`.xlsm` activo).
+- **Servicio local seguro (`127.0.0.1:18765`, sin dependencias externas ni `sudo`):**
+  - **Tablas (`xl/tables/table*.xml`):** ajusta `<autoFilter ref="...">` cuando `totalsRowCount="1"` y corrige rangos de `SUBTOTAL(109, ...)`.
+  - **Hojas (`xl/worksheets/sheet*.xml`):** limpia validaciones de datos conflictivas (`dataValidation`) y celdas fantasma de tablas dinámicas.
+  - **Tablas dinámicas (`xl/pivotTables/pivotTable*.xml`):** agrega namespaces `mc:Ignorable="x14"` / `xmlns:x14`, inyecta `fillDownLabels="1"`, recorta columnas vacías sobrantes y quita `<colFields><field x="-2"/></colFields>`.
+  - **Power Query:** guarda un snapshot previo antes de guardar y reinyecta partes omitidas (`customXml`, `connections.xml`, `queryTable`, `xl/model/`), fusionando `_rels/.rels`, `xl/_rels/workbook.xml.rels` y `[Content_Types].xml`.
 - Respeta otros complementos ya registrados en `~/.local/share/Kingsoft/wps/jsaddons/publish.xml`.
-- Omite automáticamente documentos nuevos sin ruta, archivos de solo lectura y documentos en la nube (`http`/`https`).
 
 ## Instalación en un solo comando (no requiere `sudo`)
 
@@ -26,14 +33,31 @@ Está basado en la misma lógica de autoguardado local de un complemento VSTO de
 (sudo dnf install -y curl tar python3 && TMP="$(mktemp -d)" && trap 'rm -rf "$TMP"' EXIT && curl -fsSL https://github.com/cpm2608/AutoGuardadoWPS/archive/refs/heads/main.tar.gz | tar -xz -C "$TMP" && bash "$TMP/AutoGuardadoWPS-main/instalar.sh")
 ```
 
-> Si ya tienes `curl`, `tar` y `python3`, puedes omitir la parte de `apt-get`/`dnf` y no necesitarás `sudo` en absoluto.
+> Si ya tienes `curl`, `tar` y `python3`, puedes omitir la parte de `apt-get`/`dnf` y no necesitarás `sudo`.
+
+## Uso por línea de comandos (reparación manual)
+
+También puedes reparar cualquier `.xlsx` o `.xlsm` directamente sin abrir WPS:
+```bash
+python3 ~/.local/share/Kingsoft/wps/jsaddons/AutoGuardadoWPS_1.1.0/service/xlsx_repair_service.py /ruta/al/archivo.xlsx
+```
+
+## Estado del servicio local
+
+```bash
+systemctl --user status autoguardado-wps-repair.service
+curl -s http://127.0.0.1:18765/health
+```
 
 ## Desinstalación
 
 ```bash
-rm -rf ~/.local/share/Kingsoft/wps/jsaddons/AutoGuardadoWPS_1.0.0
+systemctl --user disable --now autoguardado-wps-repair.service 2>/dev/null || true
+rm -f ~/.config/systemd/user/autoguardado-wps-repair.service
+systemctl --user daemon-reload 2>/dev/null || true
+rm -rf ~/.local/share/Kingsoft/wps/jsaddons/AutoGuardadoWPS*
 ```
-O si tienes el repositorio descargado localmente:
+O desde el repositorio local:
 ```bash
 bash instalar.sh --uninstall
 ```
@@ -44,6 +68,7 @@ bash instalar.sh --uninstall
 AutoGuardadoWPS/
 ├── addon/
 │   ├── images/
+│   │   ├── repair.svg
 │   │   ├── save.svg
 │   │   └── settings.svg
 │   ├── js/
@@ -53,11 +78,8 @@ AutoGuardadoWPS/
 │   ├── index.html
 │   ├── manifest.xml
 │   └── ribbon.xml
+├── service/
+│   └── xlsx_repair_service.py
 ├── instalar.sh
 └── README.md
 ```
-
-## Notas
-
-- Los ajustes se guardan en `Application.PluginStorage` con respaldo en `localStorage` (por defecto: **activo**, cada **5 minutos**).
-- Tras instalar o desinstalar, cierra por completo WPS Office y sus procesos en segundo plano (`pkill -f /opt/kingsoft/wps-office/office6/`) antes de volver a abrirlo.
